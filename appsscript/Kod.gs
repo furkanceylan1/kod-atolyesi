@@ -14,6 +14,10 @@ const SUBELER = ['4A', '4B', '4C', '4D', '4E', '4F', '4G', '4H'];
 const DERS_ADLARI = {'13': '13. Hafta Akıllı Musluk', '14': '14. Hafta Dünden Yarına Işık'};
 
 function kurulum() {
+  // Web uygulaması öğretmen adına çalıştığı için öğrenci de bu işlevi çağırabilirdi. Yalnızca sahibi çalıştırabilir.
+  if (String(Session.getActiveUser().getEmail()) !== String(Session.getEffectiveUser().getEmail())) {
+    throw new Error('Bu işlemi yalnızca öğretmen çalıştırabilir.');
+  }
   const props = PropertiesService.getScriptProperties();
   const kok = klasorBul_(props, 'KOK_ID', () => DriveApp.createFolder(KOK_ADI));
   klasorBul_(props, 'OTOMATIK_ID', () => kok.createFolder('Otomatik kayıtlar (dokunmayın)'));
@@ -38,10 +42,10 @@ function doGet(e) {
   const ders = String((e && e.parameter && e.parameter.ders) || '13').replace(/[^0-9]/g, '').slice(0, 3) || '13';
   t.ders = ders;
   t.editor = EDITOR_URL;
+  // XFrameOptions varsayılanda kalır: sayfa başka sitelerin içine gömülemez.
   return t.evaluate()
     .setTitle('Terakki Kod Atölyesi')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
 // ------------------------------------------------------------------ istemciden çağrılanlar
@@ -63,13 +67,14 @@ function kayit(ad, sube) {
   ad = temiz_(ad, 50);
   if (ad.length < 3) throw new Error('Ad soyad gerekli.');
   if (SUBELER.indexOf(sube) < 0) throw new Error('Şube geçersiz.');
+  sinir_(eposta, 'kayit', 5);
   const kilit = LockService.getScriptLock();
   kilit.waitLock(20000);
   try {
     const s = tablo_().getSheetByName('Öğrenciler');
     const satir = satirBul_(s, eposta);
-    if (satir) s.getRange(satir, 2, 1, 2).setValues([[ad, sube]]);
-    else s.appendRow([eposta, ad, sube, new Date(), new Date()]);
+    if (satir) s.getRange(satir, 2, 1, 2).setValues([[hucre_(ad, 50), sube]]);
+    else s.appendRow([eposta, hucre_(ad, 50), sube, new Date(), new Date()]);
   } finally {
     kilit.releaseLock();
   }
@@ -79,6 +84,11 @@ function kayit(ad, sube) {
 /** Otomatik kayıt: her öğrenci ve ders için tek bir metin dosyası, üzerine yazılır. */
 function kaydet(ders, b64, tamam) {
   const eposta = eposta_();
+  sinir_(eposta, 'kaydet', 3);
+  return kaydetIc_(eposta, ders, b64, tamam);
+}
+
+function kaydetIc_(eposta, ders, b64, tamam) {
   ders = dersNo_(ders);
   if (typeof b64 !== 'string' || b64.length > 8000000) throw new Error('Proje çok büyük.');
   const icerik = JSON.stringify({zaman: Date.now(), tamam: (tamam || []).slice(0, 10), b64: b64});
@@ -108,12 +118,13 @@ function yukle(ders) {
 function cikis(veri, b64) {
   const eposta = eposta_();
   const ders = dersNo_(veri && veri.ders);
+  sinir_(eposta, 'cikis', 20);
   const ogr = kimlik();
   const sube = SUBELER.indexOf(ogr.sube) >= 0 ? ogr.sube : 'Şubesiz';
   const ad = ogr.ad || eposta;
   let dosyaAdi = '';
   if (typeof b64 === 'string' && b64.length && b64.length < 8000000) {
-    kaydet(ders, b64, veri.tamamlananNo || []);
+    kaydetIc_(eposta, ders, b64, veri.tamamlananNo || []);
     const klasor = altKlasor_(altKlasor_(DriveApp.getFolderById(prop_('KOK_ID')), DERS_ADLARI[ders] || (ders + '. Hafta')), sube);
     dosyaAdi = (sube + ' ' + ad).replace(/[\\/:*?"<>|]/g, '') + '.sb3';
     const eski = klasor.getFilesByName(dosyaAdi);
@@ -126,10 +137,10 @@ function cikis(veri, b64) {
   kilit.waitLock(20000);
   try {
     tablo_().getSheetByName('Çıkış Kartları').appendRow([
-      new Date(), ders, sube, ad, eposta, temiz_((veri.tamamlanan || []).join(', '), 100),
-      temiz_(h[0] && h[0].oz, 30), temiz_(h[1] && h[1].oz, 30), temiz_(h[2] && h[2].oz, 30),
-      temiz_(c[0] && c[0].soru, 200), temiz_(c[0] && c[0].cevap, 600),
-      temiz_(c[1] && c[1].soru, 200), temiz_(c[1] && c[1].cevap, 600), dosyaAdi
+      new Date(), ders, sube, hucre_(ad, 60), eposta, hucre_((veri.tamamlanan || []).join(', '), 100),
+      hucre_(h[0] && h[0].oz, 30), hucre_(h[1] && h[1].oz, 30), hucre_(h[2] && h[2].oz, 30),
+      hucre_(c[0] && c[0].soru, 200), hucre_(c[0] && c[0].cevap, 600),
+      hucre_(c[1] && c[1].soru, 200), hucre_(c[1] && c[1].cevap, 600), hucre_(dosyaAdi, 80)
     ]);
   } finally {
     kilit.releaseLock();
@@ -153,6 +164,20 @@ function dersNo_(d) {
 
 function temiz_(v, n) {
   return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
+}
+
+/** Tabloya yazılacak öğrenci metni. = + - @ ile başlayan metin formül olarak çalışmasın diye başına ' eklenir. */
+function hucre_(v, n) {
+  const s = temiz_(v, n);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+
+/** Aynı öğrencinin aynı işlemi kısa aralıklarla tekrar tekrar çağırmasını engeller (Drive ve tabloyu doldurmasın). */
+function sinir_(eposta, is, saniye) {
+  const onbellek = CacheService.getScriptCache();
+  const anahtar = 'sinir_' + is + '_' + eposta;
+  if (onbellek.get(anahtar)) throw new Error('Çok sık istek gönderildi. Biraz bekleyip yeniden dene.');
+  onbellek.put(anahtar, '1', saniye);
 }
 
 function adTahmin_(eposta) {
