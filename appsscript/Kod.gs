@@ -8,7 +8,7 @@
  * İlk kurulum: EDITOR_URL değerini yazın, kurulum() fonksiyonunu bir kez çalıştırıp izin verin.
  */
 
-const EDITOR_URL = 'https://KULLANICI.github.io/kod-atolyesi/';
+const EDITOR_URL = 'https://furkanceylan1.github.io/kod-atolyesi/';
 const KOK_ADI = 'Kod Atölyesi';
 const SUBELER = ['4A', '4B', '4C', '4D', '4E', '4F', '4G', '4H'];
 const DERS_ADLARI = {'13': '13. Hafta Akıllı Musluk', '14': '14. Hafta Dünden Yarına Işık'};

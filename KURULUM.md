@@ -5,7 +5,7 @@
 1. github.com üzerinde kendi hesabınızda **herkese açık** yeni bir depo açın, adı `kod-atolyesi` olsun. README eklemeyin, boş kalsın.
 2. Bu klasör depoya gönderilir (`git push`).
 3. Depoda **Settings > Pages** bölümüne girin. Source: **Deploy from a branch**, Branch: **main**, klasör: **/docs**. Kaydedin.
-4. Bir iki dakika sonra site `https://KULLANICI.github.io/kod-atolyesi/?ders=13` adresinde açılır.
+4. Bir iki dakika sonra site `https://furkanceylan1.github.io/kod-atolyesi/?ders=13` adresinde açılır.
 
 ## 2. Okul hesabı katmanı (Apps Script)
 
@@ -19,8 +19,8 @@
 ## Bağlantılar
 
 * Öğrenci (okul hesabıyla): `.../exec?ders=13`
-* Öğrenci (yedek, okul hesabı olmadan): `https://KULLANICI.github.io/kod-atolyesi/?ders=13`
-* Öğretmen (akıllı tahta): `https://KULLANICI.github.io/kod-atolyesi/?ders=13&ogretmen=1`
+* Öğrenci (yedek, okul hesabı olmadan): `https://furkanceylan1.github.io/kod-atolyesi/?ders=13`
+* Öğretmen (akıllı tahta): `https://furkanceylan1.github.io/kod-atolyesi/?ders=13&ogretmen=1`
 
 ## Güncelleme
 

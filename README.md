@@ -7,8 +7,8 @@ Scratch Foundation'ın açık kaynak editörü ([scratch-editor](https://github.
 
 | Kim | Adres |
 | --- | --- |
-| Öğrenci | `https://KULLANICI.github.io/DEPO/?ders=13` |
-| Öğretmen (hatalı örnek ve çözüm menüde) | `https://KULLANICI.github.io/DEPO/?ders=13&ogretmen=1` |
+| Öğrenci | `https://furkanceylan1.github.io/kod-atolyesi/?ders=13` |
+| Öğretmen (hatalı örnek ve çözüm menüde) | `https://furkanceylan1.github.io/kod-atolyesi/?ders=13&ogretmen=1` |
 
 ## Neler var
 
