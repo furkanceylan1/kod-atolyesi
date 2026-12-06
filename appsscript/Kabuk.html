@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #215732; }
+  iframe { border: 0; width: 100%; height: 100%; display: block; background: #fff; }
+</style>
+</head>
+<body>
+<iframe id="ed" allow="fullscreen; clipboard-read; clipboard-write; microphone; camera"
+  src="<?= editor ?>?ders=<?= ders ?>"></iframe>
+<script>
+  // Editör (GitHub Pages) ile Apps Script sunucusu arasındaki köprü.
+  const ed = document.getElementById('ed');
+  const KAYNAK = new URL(ed.src).origin;
+  function gonder(m) { ed.contentWindow.postMessage(m, KAYNAK); }
+  function calistir(id, ad, argumanlar, donustur) {
+    google.script.run
+      .withSuccessHandler(sonuc => gonder(Object.assign({ka: 'cevap', id: id}, donustur ? donustur(sonuc) : sonuc)))
+      .withFailureHandler(hata => gonder({ka: 'cevap', id: id, ok: false, hata: String(hata && hata.message || hata)}))
+      [ad].apply(null, argumanlar);
+  }
+  window.addEventListener('message', e => {
+    if (e.origin !== KAYNAK || e.source !== ed.contentWindow) return;
+    const m = e.data || {};
+    if (m.ka === 'hazir') {
+      google.script.run
+        .withSuccessHandler(k => gonder(Object.assign({ka: 'kimlik'}, k)))
+        .withFailureHandler(h => gonder({ka: 'kimlik', hata: String(h && h.message || h)}))
+        .kimlik();
+    }
+    else if (m.ka === 'kayit') calistir(m.id, 'kayit', [m.ad, m.sube]);
+    else if (m.ka === 'kaydet') calistir(m.id, 'kaydet', [m.ders, m.b64, m.tamam]);
+    else if (m.ka === 'yukle') calistir(m.id, 'yukle', [m.ders]);
+    else if (m.ka === 'cikis') calistir(m.id, 'cikis', [m.veri, m.b64]);
+  });
+</script>
+</body>
+</html>

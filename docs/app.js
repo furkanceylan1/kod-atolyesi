@@ -11,7 +11,15 @@
   const DERS_NO = P.get('ders') || '13';
   const OGRETMEN = P.has('ogretmen');
   const DERS = (window.KA_DERSLER || {})[DERS_NO];
-  const GOMULU = window.parent !== window;
+  // Gomulu mod yalnizca okulun Apps Script kabugu icinde (googleusercontent.com) acilir.
+  const UST_KOKEN = (() => {
+    try {
+      if (location.ancestorOrigins && location.ancestorOrigins.length) return location.ancestorOrigins[0];
+      return document.referrer ? new URL(document.referrer).origin : '';
+    } catch (h) { return ''; }
+  })();
+  const GOMULU = window.parent !== window &&
+    /^https:\/\/[^/]+\.googleusercontent\.com$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(UST_KOKEN);
   const SUBELER = ['4A', '4B', '4C', '4D', '4E', '4F', '4G', '4H'];
   const $ = s => document.querySelector(s);
   const el = (etiket, ozellik, ...cocuk) => {
@@ -104,6 +112,7 @@
     let kimlikCoz;
     const kimlikSoz = new Promise(r => { kimlikCoz = r; });
     window.addEventListener('message', e => {
+      if (!GOMULU || e.source !== window.parent || e.origin !== UST_KOKEN) return;
       const m = e.data;
       if (!m || typeof m !== 'object' || !m.ka) return;
       if (m.ka === 'kimlik') { kimlikCoz(m); return; }
@@ -117,15 +126,15 @@
       const id = 'k' + (++sayac);
       return new Promise(ok => {
         bekleyen.set(id, ok);
-        window.parent.postMessage(Object.assign({ka: tur, id}, veri), '*');
+        window.parent.postMessage(Object.assign({ka: tur, id}, veri), UST_KOKEN);
         setTimeout(() => { if (bekleyen.has(id)) { bekleyen.delete(id); ok(null); } }, sure);
       });
     }
     return {
       kimlik: async () => {
         if (!GOMULU) return null;
-        window.parent.postMessage({ka: 'hazir', ders: DERS_NO}, '*');
-        return Promise.race([kimlikSoz, bekle(6000).then(() => null)]);
+        window.parent.postMessage({ka: 'hazir', ders: DERS_NO}, UST_KOKEN);
+        return Promise.race([kimlikSoz, bekle(15000).then(() => null)]);
       },
       istek
     };
@@ -357,13 +366,15 @@
         type: 'button', class: s === sube ? 'secili' : '',
         onclick: e => { sube = s; [...subeKutusu.children].forEach(c => c.classList.toggle('secili', c === e.currentTarget)); }
       }, s)));
-      const adSabit = on && on.eposta;
+      const adSabit = !!(on && on.adSabit);
       pencere([
         el('div', {class: 'karsilama'},
           el('div', {class: 'ikili'}, el('img', {src: 'img/teri.png', alt: 'Teri'}), el('img', {src: 'img/tera.png', alt: 'Tera'})),
           el('div', null,
             el('h2', null, 'Kod Atölyesi\'ne hoş geldin!'),
-            el('p', null, adSabit ? 'Okul hesabınla giriş yaptın. Son olarak şubeni seç.' : 'Teri ve Tera seni bekliyor. Önce kendini tanıt.'))),
+            el('p', null, on && on.eposta ?
+              'Okul hesabınla giriş yaptın. Adını ve şubeni bir kez yazman yeterli. Sonra tabletten de kaldığın yerden devam edebilirsin.' :
+              'Teri ve Tera seni bekliyor. Önce kendini tanıt.'))),
         adSabit ? el('p', null, el('b', null, on.ad), ' (' + on.eposta + ')') :
           el('div', {class: 'alan'}, el('label', {for: 'adGirdi'}, 'Adın ve soyadın'), adGirdi),
         el('div', {class: 'alan'}, el('label', null, 'Şuben'), subeKutusu),
@@ -431,14 +442,17 @@
             hedefler: DERS.hedefler.map((h, i) => ({hedef: h, oz: oz[i]})),
             cevaplar: DERS.cikisSorulari.map((s, i) => ({soru: s, cevap: metinler[i].value.trim()})),
             tamamlanan: [...durum.tamam].map(i => DERS.adimlar[i].kisa),
+            tamamlananNo: [...durum.tamam],
             zaman: new Date().toISOString()
           };
           await depo.koy('cikis:' + yerelAnahtar(), veri);
+          await kaydet();
           let bulutta = false;
           if (durum.bulut) {
-            await kaydet({bulut: true});
-            const y = await kopru.istek('cikis', {veri});
+            const b64 = await blobB64(await vm().saveProjectSb3());
+            const y = await kopru.istek('cikis', {veri, b64}, 60000);
             bulutta = !!(y && y.ok);
+            if (bulutta) durum.bulutKirli = false;
           }
           tesekkur(bulutta);
         }}, 'Gönder'))
@@ -528,11 +542,15 @@
       const k = await kopru.kimlik();
       if (k && k.eposta) {
         durum.bulut = true;
-        durum.ogrenci = {ad: k.ad || k.eposta, eposta: k.eposta, sube: k.sube || ''};
-        if (!durum.ogrenci.sube) {
-          durum.ogrenci = await kimlikSor(durum.ogrenci);
-          kopru.istek('sube', {sube: durum.ogrenci.sube});
+        let o = {ad: k.ad || '', eposta: k.eposta, sube: k.sube || ''};
+        if (!o.ad || SUBELER.indexOf(o.sube) < 0) {
+          o = await kimlikSor({eposta: k.eposta, ad: o.ad || k.tahmin || '', sube: o.sube, adSabit: !!o.ad});
+          const y = await kopru.istek('kayit', {ad: o.ad, sube: o.sube});
+          if (!y || !y.ok) bildir('Kaydın okul hesabına yazılamadı. Yine de çalışmaya devam edebilirsin.', 4500);
         }
+        durum.ogrenci = o;
+      } else {
+        bildir('Okul hesabına bağlanılamadı. Projen bu cihazda saklanacak.', 5000);
       }
     }
     if (!durum.ogrenci) {

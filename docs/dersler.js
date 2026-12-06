@@ -17,7 +17,7 @@ window.KA_DERSLER = {
       '"Eğer ... ise ... değilse" bloğuyla akıllı bir kural yazabilirim.',
       'Kodumu test edip hatayı bulabilir ve düzeltebilirim.'
     ],
-    profil: 'Düşünen',
+    profil: 'Duyarlı',
     kavram: 'Sorumluluk',
     adimlar: [
       {
