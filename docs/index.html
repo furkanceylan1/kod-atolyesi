@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terakki Kod Atölyesi</title>
+<link rel="icon" href="img/logo.png">
+<link rel="stylesheet" href="app.css?v=2">
+<script>
+  globalThis.KA_GUI_BASE = new URL('gui/', location.href).href;
+  globalThis.KA_LOCALE = 'tr';
+</script>
+</head>
+<body>
+<header id="ust">
+  <div class="marka">
+    <span class="logo-kutu"><img src="img/logo.png" alt="Terakki Vakfı Okulları"></span>
+    <div class="marka-yazi">
+      <strong>Kod Atölyesi</strong>
+      <span id="dersEtiket"></span>
+    </div>
+  </div>
+  <nav id="adimlar" aria-label="Görev adımları"></nav>
+  <div class="sag">
+    <button id="btnHedef" class="btn btn-acik" type="button">Hedeflerim</button>
+    <div class="menu-kap">
+      <button id="btnDosya" class="btn btn-acik" type="button">Dosya ▾</button>
+      <div id="dosyaMenu" class="acilir" hidden>
+        <button type="button" data-is="indir">Bilgisayarıma indir</button>
+        <button type="button" data-is="ac">Dosyadan aç</button>
+        <button type="button" data-is="bastan">Baştan başla</button>
+      </div>
+    </div>
+    <button id="btnBitir" class="btn btn-altin" type="button">Bitirdim</button>
+    <div id="kimlik" class="kimlik"></div>
+  </div>
+</header>
+<div id="durum" class="durum" aria-live="polite"></div>
+
+<div id="editor"></div>
+
+<div id="gorevKart" class="kart" hidden></div>
+
+<div id="perde" class="perde" hidden>
+  <div id="pencere" class="pencere" role="dialog" aria-modal="true"></div>
+</div>
+
+<input id="dosyaSec" type="file" accept=".sb3" hidden>
+
+<script src="gui/scratch-gui-standalone.js"></script>
+<script src="dersler.js?v=2"></script>
+<script src="app.js?v=2"></script>
+</body>
+</html>

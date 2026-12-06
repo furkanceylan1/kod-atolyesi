@@ -1,0 +1,16 @@
+{
+  "name": "terakki-kod-atolyesi",
+  "private": true,
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "gui": "py araclar/gui_kopyala.py",
+    "projeler": "py araclar/proje_uret.py",
+    "sunucu": "py -m http.server 4180 --bind 127.0.0.1 --directory docs"
+  },
+  "dependencies": {
+    "@scratch/scratch-gui": "^15.4.0"
+  },
+  "description": "Terakki Vakfı Okulları 4. sınıf Bilişim Teknolojileri dersleri için Scratch Foundation editörü üzerine kurulu kodlama atölyesi"
+}
