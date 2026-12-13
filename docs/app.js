@@ -7,7 +7,13 @@
 (function () {
   'use strict';
 
-  const P = new URLSearchParams(location.search);
+  // Apps Script kabugu iframe adresindeki = ve & isaretlerini kodlayabiliyor (?ders%3d14%26kampus%3dlevent).
+  // Bu durumda adres bir kez cozulur, yoksa ders bulunamaz ve 13. hafta acilir.
+  let arama = location.search;
+  if (!/[?&]ders=/i.test(arama) && /ders%3d/i.test(arama)) {
+    try { arama = decodeURIComponent(arama); } catch (h) { /* yok say */ }
+  }
+  const P = new URLSearchParams(arama);
   const DERS_NO = P.get('ders') || '13';
   const OGRETMEN = P.has('ogretmen');
   const DERS = (window.KA_DERSLER || {})[DERS_NO];
@@ -769,17 +775,24 @@
     $('#btnBitir').onclick = () => { kartAc(-1); cikisKarti(); };
     const menu = $('#dosyaMenu');
     if (OGRETMEN) {
-      menu.append(el('hr'), el('div', {class: 'baslik'}, 'Öğretmen'));
+      // Ogretmen ornekleri Dosya menusunde kaybolmasin diye ust cubukta ayri bir menu.
+      const om = el('div', {class: 'acilir', hidden: true});
+      om.append(el('div', {class: 'baslik'}, 'Sınıfta göstermek için'));
       [{ad: 'Başlangıç projesi', dosya: DERS.proje}].concat(DERS.ogretmenProjeleri || []).forEach(p => {
-        menu.append(el('button', {type: 'button', onclick: async () => {
-          menu.hidden = true;
+        om.append(el('button', {type: 'button', onclick: async () => {
+          om.hidden = true;
           await baslangicYukle(p.dosya);
           bildir(p.ad + ' açıldı');
         }}, p.ad));
       });
       if (DERS.karsilastir) {
-        menu.append(el('button', {type: 'button', onclick: () => { menu.hidden = true; karsilastirmaGoster(); }}, DERS.karsilastir.menu));
+        om.append(el('button', {type: 'button', onclick: () => { om.hidden = true; karsilastirmaGoster(); }}, DERS.karsilastir.menu));
       }
+      const ob = el('button', {class: 'btn btn-altin', type: 'button'}, 'Öğretmen ▾');
+      ob.onclick = e => { e.stopPropagation(); menu.hidden = true; om.hidden = !om.hidden; };
+      document.addEventListener('click', e => { if (!om.contains(e.target)) om.hidden = true; });
+      const kap = el('div', {class: 'menu-kap'}, ob, om);
+      $('#btnDosya').parentNode.before(kap);
     }
     menu.append(el('hr'), el('a', {class: 'kaynak', href: kaynakAdresi(), target: '_blank', rel: 'noopener'}, 'Kaynak kod ve lisans'));
     $('#btnDosya').onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; };
