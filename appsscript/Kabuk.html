@@ -10,7 +10,7 @@
 </head>
 <body>
 <iframe id="ed" allow="fullscreen; clipboard-read; clipboard-write; microphone; camera"
-  src="<?= editor ?>?ders=<?= ders ?>"></iframe>
+  src="<?= editor ?>?<?= sorgu ?>"></iframe>
 <script>
   // Editör (GitHub Pages) ile Apps Script sunucusu arasındaki köprü.
   const ed = document.getElementById('ed');
@@ -31,10 +31,11 @@
         .withFailureHandler(h => gonder({ka: 'kimlik', hata: String(h && h.message || h)}))
         .kimlik();
     }
-    else if (m.ka === 'kayit') calistir(m.id, 'kayit', [m.ad, m.sube]);
+    else if (m.ka === 'kayit') calistir(m.id, 'kayit', [m.ad, m.sube, m.kampus]);
     else if (m.ka === 'kaydet') calistir(m.id, 'kaydet', [m.ders, m.b64, m.tamam]);
     else if (m.ka === 'yukle') calistir(m.id, 'yukle', [m.ders]);
     else if (m.ka === 'cikis') calistir(m.id, 'cikis', [m.veri, m.b64]);
+    else if (m.ka === 'olay') calistir(m.id, 'olay', [m.ders, m.tur, m.ayrinti, m.tarayici]);
   });
 </script>
 </body>

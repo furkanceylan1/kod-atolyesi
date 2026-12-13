@@ -20,7 +20,18 @@
   })();
   const GOMULU = window.parent !== window &&
     /^https:\/\/[^/]+\.googleusercontent\.com$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(UST_KOKEN);
-  const SUBELER = ['4A', '4B', '4C', '4D', '4E', '4F', '4G', '4H'];
+  const KAMPUSLER = {
+    'Levent': ['4A', '4B', '4C', '4D', '4E', '4F', '4G', '4H'],
+    'Tepeören': ['4A', '4B', '4C', '4D', '4E']
+  };
+  const kampusGecerli = k => Object.prototype.hasOwnProperty.call(KAMPUSLER, k);
+  const subeGecerli = (k, s) => kampusGecerli(k) && KAMPUSLER[k].indexOf(s) >= 0;
+  const KAMPUS_PARAM = (() => {
+    const k = (P.get('kampus') || '').toLocaleLowerCase('tr');
+    if (k.startsWith('lev')) return 'Levent';
+    if (k.startsWith('tep')) return 'Tepeören';
+    return '';
+  })();
   const $ = s => document.querySelector(s);
   const el = (etiket, ozellik, ...cocuk) => {
     const e = document.createElement(etiket);
@@ -40,14 +51,18 @@
 
   // ---------------------------------------------------------------- durum
   const durum = {
-    ogrenci: null,          // {ad, sube, eposta?}
+    ogrenci: null,          // {ad, sube, kampus, eposta?}
     tamam: new Set(),       // tamamlanan adim indeksleri
     secili: -1,             // acik gorev karti
     ipucuSayisi: {},        // adim -> gosterilen ipucu sayisi
+    arkadas: {},            // adim -> isaretlenen arkadas testi maddeleri
     kirli: false,
     bulutKirli: false,
     sonKayit: null,
-    bulut: false            // kabuk bulut kaydini destekliyor mu
+    bulut: false,           // kabuk bulut kaydini destekliyor mu
+    yuklendi: false,        // proje editore yuklendi mi
+    pasif: false,           // bu sekme kapatildi (baska sekmede acildi), artik kaydetmez
+    kurtarma: false         // sahne kayboldu, yeniden yukleniyor
   };
 
   // ---------------------------------------------------------------- kucuk yardimcilar
@@ -75,6 +90,20 @@
     for (let i = 0; i < ikili.length; i++) dizi[i] = ikili.charCodeAt(i);
     return dizi.buffer;
   }
+  const oturum = {
+    al(k) { try { return JSON.parse(sessionStorage.getItem(k) || 'null'); } catch (h) { return null; } },
+    koy(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (h) { /* yok say */ } },
+    sil(k) { try { sessionStorage.removeItem(k); } catch (h) { /* yok say */ } }
+  };
+  function tarayiciAdi() {
+    const u = navigator.userAgent;
+    if (/Edg\//.test(u)) return 'Edge';
+    if (/CriOS|Chrome\//.test(u)) return 'Chrome';
+    if (/Firefox\//.test(u)) return 'Firefox';
+    if (/Safari\//.test(u)) return 'Safari';
+    return 'Tarayıcı';
+  }
+  const MAC = /Macintosh/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
 
   // ---------------------------------------------------------------- yerel depo (IndexedDB)
   const depo = (() => {
@@ -140,6 +169,67 @@
     };
   })();
 
+  // Teknik sorunlar ogretmenin tablosundaki "Sorunlar" sayfasina yazilir (yalnizca gomulu modda).
+  function olayBildir(tur, ayrinti) {
+    kopru.istek('olay', {ders: DERS_NO, tur, ayrinti: String(ayrinti || '').slice(0, 300),
+      tarayici: tarayiciAdi() + ' | ' + navigator.userAgent.slice(0, 160)}, 20000);
+  }
+
+  // ---------------------------------------------------------------- WebGL (sahne cizimi)
+  // Editorun sahnesi WebGL ile cizilir. Tarayici WebGL veremezse editor kendi hata ekranini acar.
+  // Onun yerine ogrenciye ne yapacagini anlatan kendi ekranimizi gosteririz.
+  function webglDene() {
+    const tuval = document.createElement('canvas');
+    let mesaj = '';
+    tuval.addEventListener('webglcontextcreationerror', e => { mesaj = e.statusMessage || mesaj; }, false);
+    const ayar = {alpha: false, stencil: true, antialias: false};
+    let gl = null;
+    try { gl = tuval.getContext('webgl', ayar) || tuval.getContext('experimental-webgl', ayar); } catch (h) { mesaj = mesaj || String(h); }
+    if (gl) {
+      const k = gl.getExtension('WEBGL_lose_context');
+      if (k) k.loseContext();
+      return {ok: true};
+    }
+    return {ok: false, mesaj: mesaj || 'WebGL bağlamı oluşturulamadı'};
+  }
+
+  function webglYardim(tur, mesaj) {
+    olayBildir(tur, mesaj);
+    const adimlar = MAC ? [
+      'Tarayıcıyı tamamen kapat: klavyede ⌘ Command ve Q tuşlarına birlikte bas.',
+      'Tarayıcıyı yeniden aç ve Classroom\'daki bağlantıya tekrar tıkla.',
+      'Yine açılmazsa öğretmenine söyle ve tabletinden aynı bağlantıyla gir.'
+    ] : [
+      'Tarayıcıyı tamamen kapat ve yeniden aç.',
+      'Classroom\'daki bağlantıya tekrar tıkla.',
+      'Yine açılmazsa öğretmenine söyle ve başka bir cihazdan aynı bağlantıyla gir.'
+    ];
+    const ekran = el('div', {class: 'yardim-ekran', role: 'alertdialog'},
+      el('div', {class: 'yardim-kutu'},
+        el('div', {class: 'karsilama'},
+          el('div', {class: 'ikili'}, el('img', {src: 'img/teri.png', alt: 'Teri'}), el('img', {src: 'img/tera.png', alt: 'Tera'})),
+          el('div', null,
+            el('h2', null, 'Sahne şu an açılamıyor'),
+            el('p', null, 'Bu tarayıcı, sahneyi çizen grafik özelliğini şu an kullanamıyor. Projen kaybolmadı, kaldığın yerden devam edeceksin.'))),
+        el('ol', {class: 'yardim-adim'}, adimlar.map(a => el('li', null, a))),
+        el('div', {class: 'pencere-alt'},
+          el('button', {class: 'btn btn-yesil', type: 'button', onclick: () => {
+            oturum.sil('ka_kurtarma');
+            location.reload();
+          }}, 'Tekrar dene')),
+        el('p', {class: 'yardim-teknik'}, 'Öğretmen için: ' + tarayiciAdi() + ' | ' + (mesaj || 'WebGL'))));
+    const eski = $('.yardim-ekran');
+    if (eski) eski.remove();
+    document.body.append(ekran);
+  }
+
+  const WEBGL = webglDene();
+  if (!WEBGL.ok) {
+    $('#dersEtiket').textContent = `${DERS.ust}: ${DERS.baslik}`;
+    webglYardim('webgl-yok', WEBGL.mesaj);
+    return;
+  }
+
   // ---------------------------------------------------------------- editor
   const editorEl = $('#editor');
   GUI.setAppElement(editorEl);
@@ -174,6 +264,7 @@
     await v.loadProject(veri);
     v.renderer && v.renderer.draw && v.renderer.draw();
     durum.kirli = false;
+    durum.yuklendi = true;
   }
 
   async function baslangicYukle(dosya) {
@@ -182,9 +273,82 @@
     await projeYukle(await yanit.arrayBuffer());
   }
 
+  // Sahne kaybolursa (tarayici grafik bellegini geri alirsa) sahne beyaz kalir ve kendiliginden duzelmez.
+  // Projeyi kaydedip sayfayi yeniden yukleriz, ogrenci soru gormeden kaldigi yerden devam eder.
+  function sahneyiKoru() {
+    const r = vm().renderer;
+    const tuval = r && r.canvas;
+    if (!tuval) return;
+    tuval.addEventListener('webglcontextlost', async e => {
+      e.preventDefault();
+      if (durum.kurtarma || durum.pasif) return;
+      durum.kurtarma = true;
+      const yakin = (oturum.al('ka_kurtarma') || []).filter(t => Date.now() - t < 180000);
+      pencere([
+        el('h2', null, 'Sahne yeniden hazırlanıyor'),
+        el('p', null, 'Projen kaydediliyor. Birkaç saniye içinde kaldığın yerden açılacak.')
+      ], {kapanabilir: false});
+      if (!OGRETMEN) await Promise.race([kaydet({zorla: true}), bekle(6000)]);
+      if (yakin.length >= 2) {
+        pencereKapat();
+        webglYardim('sahne-tekrar-kayboldu', 'Sahne üç dakikada üç kez kayboldu');
+        return;
+      }
+      olayBildir('sahne-kayboldu', 'Sayfa kendiliğinden yenilendi');
+      oturum.koy('ka_kurtarma', yakin.concat(Date.now()));
+      oturum.koy('ka_otomatikDevam', true);
+      await bekle(300);
+      location.reload();
+    }, false);
+  }
+
+  // ---------------------------------------------------------------- tek sekme
+  // Ayni ogrenci editoru ikinci bir sekmede acarsa eski sekme kaydedip kapanir. Boylece iki sekme
+  // birbirinin kaydinin uzerine yazmaz ve bilgisayarin grafik bellegi bosuna dolmaz.
+  const SEKME = Math.random().toString(36).slice(2);
+  const ACILIS = Date.now();
+  const kanal = (!OGRETMEN && 'BroadcastChannel' in window) ? new BroadcastChannel('kod-atolyesi') : null;
+  let digerSekmeBekle = Promise.resolve();
+  if (kanal) {
+    let kaydettiCoz;
+    const kaydetti = new Promise(r => { kaydettiCoz = r; });
+    kanal.onmessage = async e => {
+      const m = e.data || {};
+      if (m.sekme === SEKME) return;
+      if (m.tur === 'kaydettim') { kaydettiCoz(); return; }
+      // Iki sekme ayni anda acilirsa yalnizca eski olan kapanir.
+      const digeriEski = m.zaman < ACILIS || (m.zaman === ACILIS && m.sekme < SEKME);
+      if (m.tur === 'yeni' && !durum.pasif && !digeriEski) {
+        if (durum.yuklendi && !durum.kurtarma) await Promise.race([kaydet({zorla: true}), bekle(4000)]);
+        durum.pasif = true;
+        kanal.postMessage({tur: 'kaydettim', sekme: SEKME});
+        sekmeyiKapat();
+      }
+    };
+    kanal.postMessage({tur: 'yeni', sekme: SEKME, zaman: ACILIS});
+    digerSekmeBekle = Promise.race([kaydetti, bekle(1500)]);
+  }
+
+  function sekmeyiKapat() {
+    try {
+      const v = vm();
+      v.stopAll();
+      const gl = v.renderer && v.renderer.gl;
+      const k = gl && gl.getExtension('WEBGL_lose_context');
+      if (k) k.loseContext();
+    } catch (h) { /* yok say */ }
+    pencere([
+      el('h2', null, 'Kod Atölyesi başka bir sekmede açıldı'),
+      el('p', null, 'Projen kaydedildi. Çalışmana diğer sekmede devam et. Bu sekmeyi kapatabilirsin.'),
+      el('div', {class: 'pencere-alt'},
+        el('button', {class: 'btn btn-cizgi', type: 'button', onclick: () => location.reload()}, 'Bu sekmede devam et'))
+    ], {kapanabilir: false});
+  }
+
   // ---------------------------------------------------------------- kayit
-  async function kaydet({bulut = false, sessiz = true} = {}) {
+  async function kaydet({bulut = false, sessiz = true, zorla = false} = {}) {
     if (OGRETMEN && !bulut) return;
+    if (durum.pasif || (durum.kurtarma && !zorla) || !durum.yuklendi) return false;
     try {
       const blob = await vm().saveProjectSb3();
       const zaman = Date.now();
@@ -266,12 +430,23 @@
       }}, durum.kartKucuk ? '▾' : '▴'),
       el('h3', {onclick: () => { if (durum.kartKucuk) { durum.kartKucuk = false; kart.classList.remove('kucuk'); } }}, a.baslik),
       el('div', {class: 'kukla'}, 'Kukla: ' + a.kukla),
+      el('div', {class: 'kukla-uyari', id: 'kuklaUyari', hidden: true}),
       el('div', {class: 'ne'}, a.ne),
       el('div', {class: 'etiket'}, 'Kullanacağın bloklar'),
       el('div', {class: 'bloklar'}, a.bloklar.map(([kat, metin]) => el('span', {class: 'blok ' + kat}, el('small', null, kat), metin))),
       el('div', {class: 'etiket'}, 'Test et'),
       el('div', {class: 'test'}, a.test)
     );
+    if (a.arkadas && a.arkadas.length) {
+      const isaret = durum.arkadas[i] || (durum.arkadas[i] = new Set());
+      kart.append(el('div', {class: 'etiket'}, 'Kod arkadaşın test etsin'),
+        el('div', {class: 'arkadas-test'}, a.arkadas.map((m, j) => {
+          const kutu = el('input', {type: 'checkbox', id: `at${i}_${j}`});
+          kutu.checked = isaret.has(j);
+          kutu.onchange = () => { if (kutu.checked) isaret.add(j); else isaret.delete(j); };
+          return el('label', {for: `at${i}_${j}`}, kutu, el('span', null, m));
+        })));
+    }
     if (goster > 0) {
       kart.append(el('div', {class: 'etiket'}, 'İpuçları'),
         el('ol', {class: 'ipucu-liste'}, a.ipuclari.slice(0, goster).map(t => el('li', null, t))));
@@ -301,7 +476,23 @@
     kart.hidden = false;
     kartKonum();
     seritCiz();
+    kuklaDenetle();
   }
+
+  // 13. haftada en sik hata kodun yanlis kuklaya yazilmasiydi. Kart, secili kukla goreve uymuyorsa uyarir.
+  function kuklaDenetle() {
+    const u = $('#kuklaUyari');
+    if (!u) return;
+    const a = DERS.adimlar[durum.secili];
+    const v = durum.yuklendi && vm();
+    const hedef = v && v.editingTarget;
+    if (!a || !a.kuklaAdi || !hedef) { u.hidden = true; return; }
+    const ad = hedef.isStage ? 'Sahne' : (hedef.getName ? hedef.getName() : '');
+    if (!ad || a.kuklaAdi.indexOf(ad) >= 0) { u.hidden = true; return; }
+    u.textContent = `Şu an ${hedef.isStage ? 'Sahnenin' : '"' + ad + '" kuklasının'} kodundasın. Bu görevin kodu ${a.kuklaAdi.map(k => '"' + k + '"').join(' ve ')} kuklasına yazılır. Sağ alttaki listeden seç.`;
+    u.hidden = false;
+  }
+  setInterval(kuklaDenetle, 700);
 
   // Kart sahneyi kapatmasin: genis ekranda kod alaninin sag ustune yerlesir.
   function kartKonum() {
@@ -328,9 +519,10 @@
   window.addEventListener('resize', () => { if (!$('#gorevKart').hidden) kartKonum(); });
 
   // ---------------------------------------------------------------- pencereler
-  function pencere(icerik, {kapanabilir = true} = {}) {
+  function pencere(icerik, {kapanabilir = true, genis = false} = {}) {
     const p = $('#pencere');
     p.innerHTML = '';
+    p.classList.toggle('genis', genis);
     p.append(...icerik);
     $('#perde').hidden = false;
     $('#perde').onclick = e => { if (kapanabilir && e.target.id === 'perde') pencereKapat(); };
@@ -358,14 +550,30 @@
 
   function kimlikSor(on) {
     return new Promise(ok => {
-      let sube = on && on.sube;
+      let kampus = (on && kampusGecerli(on.kampus) && on.kampus) || KAMPUS_PARAM || '';
+      let sube = on && subeGecerli(kampus, on.sube) ? on.sube : '';
       const adGirdi = el('input', {type: 'text', id: 'adGirdi', maxlength: 40, autocomplete: 'off',
         placeholder: 'Örnek: Ayşe Yılmaz', value: (on && on.ad) || ''});
       const uyari = el('div', {class: 'uyari'});
-      const subeKutusu = el('div', {class: 'subeler'}, SUBELER.map(s => el('button', {
-        type: 'button', class: s === sube ? 'secili' : '',
-        onclick: e => { sube = s; [...subeKutusu.children].forEach(c => c.classList.toggle('secili', c === e.currentTarget)); }
-      }, s)));
+      const subeKutusu = el('div', {class: 'subeler'});
+      function subeleriCiz() {
+        subeKutusu.innerHTML = '';
+        if (!kampus) { subeKutusu.append(el('span', {class: 'not'}, 'Önce kampüsünü seç.')); return; }
+        KAMPUSLER[kampus].forEach(s => subeKutusu.append(el('button', {
+          type: 'button', class: s === sube ? 'secili' : '',
+          onclick: e => { sube = s; [...subeKutusu.children].forEach(c => c.classList.toggle('secili', c === e.currentTarget)); }
+        }, s)));
+      }
+      const kampusKutusu = el('div', {class: 'subeler kampusler'}, Object.keys(KAMPUSLER).map(k => el('button', {
+        type: 'button', class: k === kampus ? 'secili' : '',
+        onclick: e => {
+          kampus = k;
+          if (!subeGecerli(kampus, sube)) sube = '';
+          [...kampusKutusu.children].forEach(c => c.classList.toggle('secili', c === e.currentTarget));
+          subeleriCiz();
+        }
+      }, k)));
+      subeleriCiz();
       const adSabit = !!(on && on.adSabit);
       pencere([
         el('div', {class: 'karsilama'},
@@ -373,18 +581,21 @@
           el('div', null,
             el('h2', null, 'Kod Atölyesi\'ne hoş geldin!'),
             el('p', null, on && on.eposta ?
-              'Okul hesabınla giriş yaptın. Adını ve şubeni bir kez yazman yeterli. Sonra tabletten de kaldığın yerden devam edebilirsin.' :
+              'Okul hesabınla giriş yaptın. Kampüsünü ve şubeni bir kez seçmen yeterli. Sonra tabletten de kaldığın yerden devam edebilirsin.' :
               'Teri ve Tera seni bekliyor. Önce kendini tanıt.'))),
         adSabit ? el('p', null, el('b', null, on.ad), ' (' + on.eposta + ')') :
           el('div', {class: 'alan'}, el('label', {for: 'adGirdi'}, 'Adın ve soyadın'), adGirdi),
+        el('div', {class: 'alan'}, el('label', null, 'Kampüsün'), kampusKutusu),
         el('div', {class: 'alan'}, el('label', null, 'Şuben'), subeKutusu),
         uyari,
         el('div', {class: 'pencere-alt'}, el('button', {class: 'btn btn-yesil', type: 'button', onclick: () => {
           const ad = adSabit ? on.ad : adGirdi.value.trim().replace(/\s+/g, ' ');
           if (!adSabit && ad.length < 3) { uyari.textContent = 'Lütfen adını ve soyadını yaz.'; return; }
+          if (!kampus) { uyari.textContent = 'Lütfen kampüsünü seç.'; return; }
           if (!sube) { uyari.textContent = 'Lütfen şubeni seç.'; return; }
           pencereKapat();
-          ok(Object.assign({}, on || {}, {ad, sube}));
+          try { localStorage.setItem('ka_kampus', kampus); } catch (h) { /* yok say */ }
+          ok(Object.assign({}, on || {}, {ad, sube, kampus}));
         }}, 'Devam'))
       ], {kapanabilir: false});
       if (!adSabit) setTimeout(() => adGirdi.focus(), 50);
@@ -414,11 +625,44 @@
     });
   }
 
+  // Anlamsiz yanitlari (asd, aaaa, evet evet) kibarca geri cevirir.
+  function anlamliMi(metin, enAzKelime) {
+    const t = metin.trim().toLocaleLowerCase('tr');
+    if (/(.)\1{3,}/.test(t)) return false;
+    const kelimeler = t.split(/[^a-zçğıöşü]+/).filter(k => k.length >= 2 && /[aeıioöuü]/.test(k));
+    if (kelimeler.length < enAzKelime) return false;
+    if (new Set(kelimeler).size < Math.min(enAzKelime, 2)) return false;
+    return true;
+  }
+
   function cikisKarti() {
     const SECENEK = ['Yaptım', 'Yardımla yaptım', 'Henüz değil'];
     const oz = DERS.hedefler.map(() => null);
-    const metinler = DERS.cikisSorulari.map((s, i) => el('textarea', {id: 'cs' + i, maxlength: 400}));
+    const sorular = DERS.cikisSorulari.map(s => (typeof s === 'string' ? {tur: 'metin', soru: s} : s));
+    const cevap = sorular.map(s => ({secim: null, coklu: new Set(), metin: null}));
     const uyari = el('div', {class: 'uyari'});
+    const soruOgeleri = sorular.map((s, i) => {
+      if (s.tur === 'secim') {
+        const kutu = el('div', {class: 'secenek'}, s.secenekler.map(x => el('button', {type: 'button', onclick: e => {
+          cevap[i].secim = x; [...kutu.children].forEach(c => c.classList.toggle('secili', c === e.currentTarget));
+        }}, x)));
+        const t = el('textarea', {id: 'cs' + i, maxlength: 300, placeholder: 'Cümleni tamamla'});
+        cevap[i].metin = t;
+        return el('div', {class: 'oz'}, el('div', {class: 'soru'}, s.soru), kutu,
+          el('div', {class: 'neden'}, el('label', {for: 'cs' + i}, s.neden || 'Çünkü'), t));
+      }
+      if (s.tur === 'coklu') {
+        const kutu = el('div', {class: 'secenek coklu'}, s.secenekler.map(x => el('button', {type: 'button', onclick: e => {
+          if (cevap[i].coklu.has(x)) cevap[i].coklu.delete(x); else cevap[i].coklu.add(x);
+          e.currentTarget.classList.toggle('secili', cevap[i].coklu.has(x));
+        }}, x)));
+        return el('div', {class: 'oz'}, el('div', {class: 'soru'}, s.soru),
+          el('div', {class: 'aciklama'}, 'Birden fazla seçebilirsin.'), kutu);
+      }
+      const t = el('textarea', {id: 'cs' + i, maxlength: 400});
+      cevap[i].metin = t;
+      return el('div', {class: 'alan'}, el('label', {for: 'cs' + i}, s.soru), t);
+    });
     pencere([
       el('h2', null, 'Çıkış kartı'),
       el('p', null, 'Bugünkü hedeflerine ne kadar ulaştın? Dürüst ol, bu senin için.'),
@@ -428,21 +672,38 @@
         }}, s)));
         return el('div', {class: 'oz'}, el('div', {class: 'soru'}, (i + 1) + '. ' + h), kutu);
       }),
-      ...DERS.cikisSorulari.map((s, i) => el('div', {class: 'alan'}, el('label', {for: 'cs' + i}, s), metinler[i])),
+      ...soruOgeleri,
       uyari,
       el('div', {class: 'pencere-alt'},
         el('button', {class: 'btn btn-cizgi', type: 'button', onclick: pencereKapat}, 'Geri dön'),
         el('button', {class: 'btn btn-altin', type: 'button', onclick: async e => {
           if (oz.some(x => !x)) { uyari.textContent = 'Her hedef için bir seçenek işaretle.'; return; }
-          if (metinler.some(m => m.value.trim().length < 3)) { uyari.textContent = 'Lütfen soruları da yanıtla.'; return; }
+          for (let i = 0; i < sorular.length; i++) {
+            const s = sorular[i];
+            if (s.tur === 'secim' && !cevap[i].secim) { uyari.textContent = 'Lütfen bir lamba seç.'; return; }
+            if (s.tur === 'coklu' && !cevap[i].coklu.size) { uyari.textContent = 'Son soruda en az bir seçenek işaretle.'; return; }
+            if (cevap[i].metin && !anlamliMi(cevap[i].metin.value, s.tur === 'secim' ? 3 : 2)) {
+              uyari.textContent = 'Cümleni biraz daha açık yaz. Arkadaşın okuyunca ne demek istediğini anlamalı.';
+              cevap[i].metin.focus();
+              return;
+            }
+          }
           e.currentTarget.disabled = true;
           uyari.textContent = 'Gönderiliyor...';
           const veri = {
             ders: DERS_NO, ad: durum.ogrenci && durum.ogrenci.ad, sube: durum.ogrenci && durum.ogrenci.sube,
+            kampus: durum.ogrenci && durum.ogrenci.kampus,
             hedefler: DERS.hedefler.map((h, i) => ({hedef: h, oz: oz[i]})),
-            cevaplar: DERS.cikisSorulari.map((s, i) => ({soru: s, cevap: metinler[i].value.trim()})),
-            tamamlanan: [...durum.tamam].map(i => DERS.adimlar[i].kisa),
+            cevaplar: sorular.map((s, i) => {
+              let c = '';
+              if (s.tur === 'secim') c = `${cevap[i].secim}. ${s.neden || 'Çünkü'} ${cevap[i].metin.value.trim()}`;
+              else if (s.tur === 'coklu') c = [...cevap[i].coklu].join(', ');
+              else c = cevap[i].metin.value.trim();
+              return {soru: s.soru, cevap: c};
+            }),
+            tamamlanan: [...durum.tamam].sort((a, b) => a - b).map(i => DERS.adimlar[i].kisa),
             tamamlananNo: [...durum.tamam],
+            arkadasTesti: Object.entries(durum.arkadas).map(([i, s]) => `${DERS.adimlar[i].kisa}: ${s.size}/${DERS.adimlar[i].arkadas.length}`).join(', '),
             zaman: new Date().toISOString()
           };
           await depo.koy('cikis:' + yerelAnahtar(), veri);
@@ -471,6 +732,27 @@
     ]);
   }
 
+  // Ogretmen modu: ogrencinin blok kodu ile gercek devrenin kodunu yan yana gosterir.
+  function karsilastirmaGoster() {
+    const k = DERS.karsilastir;
+    if (!k) return;
+    pencere([
+      el('h2', null, k.baslik),
+      el('p', {class: 'karsilastir-alt'}, k.aciklama),
+      el('div', {class: 'karsilastir'},
+        el('div', {class: 'k-baslik'}, 'Kod Atölyesi'),
+        el('div', {class: 'k-baslik'}, k.kodBaslik),
+        el('div', {class: 'k-baslik'}, 'Ne demek?'),
+        ...k.satirlar.flatMap(s => [
+          el('div', {class: 'k-blok'}, s.blok ?
+            el('span', {class: 'blok ' + s.blok[0], style: `margin-left:${(s.girinti || 0) * 22}px`}, s.blok[1]) : ''),
+          el('pre', {class: 'k-kod'}, s.kod.join('\n')),
+          el('div', {class: 'k-not'}, s.not || '')
+        ])),
+      el('div', {class: 'pencere-alt'}, el('button', {class: 'btn btn-yesil', type: 'button', onclick: pencereKapat}, 'Kapat'))
+    ], {genis: true});
+  }
+
   // AGPL-3.0 geregi kaynak koda ulasim. GitHub Pages adresinden depo adresi cikarilir.
   function kaynakAdresi() {
     const m = location.hostname.match(/^([^.]+)\.github\.io$/);
@@ -495,6 +777,9 @@
           bildir(p.ad + ' açıldı');
         }}, p.ad));
       });
+      if (DERS.karsilastir) {
+        menu.append(el('button', {type: 'button', onclick: () => { menu.hidden = true; karsilastirmaGoster(); }}, DERS.karsilastir.menu));
+      }
     }
     menu.append(el('hr'), el('a', {class: 'kaynak', href: kaynakAdresi(), target: '_blank', rel: 'noopener'}, 'Kaynak kod ve lisans'));
     $('#btnDosya').onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; };
@@ -534,6 +819,10 @@
     seritCiz();
     dugmeleriBagla();
     const hazirSoz = editorHazir();
+    const otomatikDevam = !!oturum.al('ka_otomatikDevam');
+    oturum.sil('ka_otomatikDevam');
+    let yerelKampus = '';
+    try { yerelKampus = localStorage.getItem('ka_kampus') || ''; } catch (h) { /* yok say */ }
 
     // kimlik
     if (OGRETMEN) {
@@ -542,10 +831,11 @@
       const k = await kopru.kimlik();
       if (k && k.eposta) {
         durum.bulut = true;
-        let o = {ad: k.ad || '', eposta: k.eposta, sube: k.sube || ''};
-        if (!o.ad || SUBELER.indexOf(o.sube) < 0) {
-          o = await kimlikSor({eposta: k.eposta, ad: o.ad || k.tahmin || '', sube: o.sube, adSabit: !!o.ad});
-          const y = await kopru.istek('kayit', {ad: o.ad, sube: o.sube});
+        let o = {ad: k.ad || '', eposta: k.eposta, sube: k.sube || '', kampus: k.kampus || ''};
+        if (!o.ad || !subeGecerli(o.kampus, o.sube)) {
+          o = await kimlikSor({eposta: k.eposta, ad: o.ad || k.tahmin || '', sube: o.sube,
+            kampus: o.kampus || yerelKampus, adSabit: !!o.ad});
+          const y = await kopru.istek('kayit', {ad: o.ad, sube: o.sube, kampus: o.kampus});
           if (!y || !y.ok) bildir('Kaydın okul hesabına yazılamadı. Yine de çalışmaya devam edebilirsin.', 4500);
         }
         durum.ogrenci = o;
@@ -556,12 +846,15 @@
     if (!durum.ogrenci) {
       let kayitli = null;
       try { kayitli = JSON.parse(localStorage.getItem('ka_ogrenci') || 'null'); } catch (h) { /* yok say */ }
-      durum.ogrenci = kayitli && kayitli.ad ? kayitli : await kimlikSor(null);
+      durum.ogrenci = kayitli && kayitli.ad && subeGecerli(kayitli.kampus, kayitli.sube) ? kayitli : await kimlikSor(kayitli);
       localStorage.setItem('ka_ogrenci', JSON.stringify(durum.ogrenci));
     }
     seritCiz();
 
     await hazirSoz;
+    sahneyiKoru();
+    await digerSekmeBekle;
+    if (durum.pasif) return;
 
     // proje: bulut ve yerel kayitlardan en yenisi
     let aday = null;
@@ -576,11 +869,15 @@
       }
     }
     let devam = false;
-    if (aday) devam = await devamSor(aday);
+    if (aday) devam = otomatikDevam ? true : await devamSor(aday);
     try {
       if (devam) {
         await projeYukle(await aday.veri());
         (aday.tamam || []).forEach(i => durum.tamam.add(i));
+        if (otomatikDevam) {
+          durum.bulutKirli = true;
+          bildir('Sahne yenilendi. Kaldığın yerden devam ediyorsun.', 4000);
+        }
       } else {
         await baslangicYukle();
         if (!OGRETMEN) await hedefleriGoster(true);

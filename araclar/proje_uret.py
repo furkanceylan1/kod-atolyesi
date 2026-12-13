@@ -250,6 +250,185 @@ def hafta13(tur: str):
     yaz(f"hafta13_{tur}.sb3", hedefler, v)
 
 
+# ------------------------------------------------------------------ hafta 14: Dunden Yarina Isik
+HABER_ADI = "düğmeye basıldı"
+HABER_ID = "haberDugme"
+
+
+def zaman_seridi() -> str:
+    """Iki dekorda ortak: DUN, BUGUN, YARIN levhalari ve zaman oku."""
+    p = ['<line x1="18" y1="52" x2="452" y2="52" stroke="#FFC72C" stroke-width="3" stroke-dasharray="8 6"/>',
+         '<path d="M452 45 L466 52 L452 59 Z" fill="#FFC72C"/>']
+    for x, yazi in ((65, "DÜN"), (170, "BUGÜN"), (420, "YARIN")):
+        p.append(f'<rect x="{x - 44}" y="12" width="88" height="30" rx="15" fill="#215732" stroke="#FFC72C" stroke-width="3"/>')
+        p.append(f'<text x="{x}" y="33" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" '
+                 f'fill="#FFFFFF" text-anchor="middle">{yazi}</text>')
+    return "\n".join(p)
+
+
+def masa() -> str:
+    return ('<rect x="26" y="255" width="78" height="9" rx="2" fill="#8D6E63" stroke="#5D4037" stroke-width="2"/>'
+            '<rect x="34" y="264" width="7" height="36" fill="#6D4C41"/><rect x="89" y="264" width="7" height="36" fill="#6D4C41"/>')
+
+
+def dekor_evim() -> str:
+    seritler = "".join(f'<rect x="{x}" y="0" width="20" height="300" fill="#2C3953"/>' for x in range(0, 480, 40))
+    tahtalar = "".join(f'<line x1="0" y1="{y}" x2="480" y2="{y}" stroke="#4A382B" stroke-width="2"/>' for y in (315, 330, 345))
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360">
+<rect width="480" height="360" fill="#25314A"/>
+{seritler}
+<rect x="245" y="78" width="90" height="90" rx="6" fill="#0E1A33" stroke="#8D6E63" stroke-width="6"/>
+<line x1="290" y1="78" x2="290" y2="168" stroke="#8D6E63" stroke-width="4"/>
+<line x1="245" y1="123" x2="335" y2="123" stroke="#8D6E63" stroke-width="4"/>
+<circle cx="312" cy="100" r="11" fill="#FFF8D6"/><circle cx="317" cy="96" r="10" fill="#0E1A33"/>
+<circle cx="262" cy="96" r="1.8" fill="#FFFFFF"/><circle cx="275" cy="146" r="1.5" fill="#FFFFFF"/><circle cx="318" cy="150" r="1.8" fill="#FFFFFF"/>
+<rect x="438" y="172" width="42" height="128" fill="#5D4037" stroke="#3E2723" stroke-width="3"/>
+<circle cx="446" cy="240" r="3.5" fill="#FFC72C"/>
+<rect x="0" y="300" width="480" height="60" fill="#5A4535"/>
+{tahtalar}
+{masa()}
+{zaman_seridi()}
+</svg>"""
+
+
+def dekor_okulum() -> str:
+    karolar = "".join(f'<line x1="{x}" y1="300" x2="{x}" y2="360" stroke="#45514C" stroke-width="2"/>' for x in range(40, 480, 60))
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360">
+<rect width="480" height="360" fill="#2E3D36"/>
+<rect x="0" y="176" width="480" height="8" fill="#215732"/>
+<rect x="0" y="184" width="480" height="4" fill="#FFC72C"/>
+<rect x="232" y="76" width="108" height="78" rx="4" fill="#A1887F" stroke="#6D4C41" stroke-width="4"/>
+<rect x="244" y="88" width="34" height="26" fill="#FFF8E1"/><rect x="288" y="90" width="40" height="30" fill="#E3F2FD"/>
+<rect x="250" y="122" width="30" height="22" fill="#FFF59D"/><rect x="292" y="128" width="32" height="18" fill="#F8BBD0"/>
+<rect x="438" y="172" width="42" height="128" fill="#3E5A4A" stroke="#1B3A27" stroke-width="3"/>
+<rect x="444" y="182" width="30" height="16" rx="3" fill="#FFFFFF"/>
+<text x="459" y="194" font-family="Arial, Helvetica, sans-serif" font-size="9" font-weight="bold" fill="#215732" text-anchor="middle">SINIF</text>
+<circle cx="446" cy="240" r="3.5" fill="#FFC72C"/>
+<rect x="0" y="300" width="480" height="60" fill="#56625C"/>
+<line x1="0" y1="330" x2="480" y2="330" stroke="#45514C" stroke-width="2"/>
+{karolar}
+{masa()}
+{zaman_seridi()}
+</svg>"""
+
+
+def mum(yanik: bool) -> str:
+    alev = ""
+    if yanik:
+        alev = ('<circle cx="40" cy="34" r="32" fill="#FFE082" fill-opacity="0.28"/>'
+                '<circle cx="40" cy="34" r="18" fill="#FFE082" fill-opacity="0.45"/>'
+                '<path d="M40 16 C49 29 49 40 40 47 C31 40 31 29 40 16 Z" fill="#FFB300"/>'
+                '<path d="M40 28 C44 35 44 40 40 44 C36 40 36 35 40 28 Z" fill="#FFF59D"/>')
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="80" height="120" viewBox="0 0 80 120">
+{alev}
+<ellipse cx="40" cy="110" rx="28" ry="7" fill="#B0BEC5" stroke="#78909C" stroke-width="2"/>
+<rect x="29" y="54" width="22" height="55" rx="3" fill="#FFF8E1" stroke="#D7CCA1" stroke-width="2"/>
+<path d="M31 58 Q35 66 38 58 Q41 70 45 58" fill="none" stroke="#EADFC0" stroke-width="2"/>
+<line x1="40" y1="54" x2="40" y2="45" stroke="#4E342E" stroke-width="2.5" stroke-linecap="round"/>
+</svg>"""
+
+
+DUGME = """<svg xmlns="http://www.w3.org/2000/svg" width="40" height="56" viewBox="0 0 40 56">
+<rect x="3" y="3" width="34" height="50" rx="7" fill="#ECEFF1" stroke="#90A4AE" stroke-width="2.5"/>
+<rect x="13" y="13" width="14" height="30" rx="4" fill="#FFFFFF" stroke="#90A4AE" stroke-width="2"/>
+<rect x="15" y="15" width="10" height="13" rx="3" fill="#CFD8DC"/>
+<circle cx="20" cy="8" r="1.6" fill="#90A4AE"/><circle cx="20" cy="48" r="1.6" fill="#90A4AE"/>
+</svg>"""
+
+
+def lamba(acik: bool) -> str:
+    isik = ('<polygon points="26,64 84,64 106,190 4,190" fill="#FFE082" fill-opacity="0.28"/>'
+            '<circle cx="55" cy="44" r="44" fill="#FFE082" fill-opacity="0.30"/>') if acik else ""
+    abajur = "#FFF3C4" if acik else "#D7C4A0"
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="110" height="200" viewBox="0 0 110 200">
+{isik}
+<rect x="52" y="60" width="6" height="128" fill="#8D6E63"/>
+<ellipse cx="55" cy="192" rx="30" ry="6" fill="#6D4C41"/>
+<path d="M32 20 H78 L92 64 H18 Z" fill="{abajur}" stroke="#A1887F" stroke-width="3" stroke-linejoin="round"/>
+</svg>"""
+
+
+def akilli_lamba(acik: bool) -> str:
+    isik = ('<polygon points="46,42 84,42 122,204 8,204" fill="#FFF59D" fill-opacity="0.30"/>'
+            '<circle cx="65" cy="44" r="24" fill="#FFF176" fill-opacity="0.45"/>') if acik else ""
+    ampul = "#FFF176" if acik else "#ECEFF1"
+    led = "#43A047" if acik else "#E53935"
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="130" height="230" viewBox="0 0 130 230">
+{isik}
+<ellipse cx="65" cy="210" rx="60" ry="13" fill="#4DD0E1" fill-opacity="0.22" stroke="#80DEEA" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="65" y="214" font-family="Arial, Helvetica, sans-serif" font-size="9" font-weight="bold" fill="#B2EBF2" text-anchor="middle">SENSÖR ALANI</text>
+<rect x="55" y="3" width="20" height="10" rx="3" fill="#78909C"/>
+<path d="M35 14 H95 L88 40 H42 Z" fill="#B0BEC5" stroke="#546E7A" stroke-width="3" stroke-linejoin="round"/>
+<path d="M47 40 Q65 60 83 40 Z" fill="{ampul}" stroke="#546E7A" stroke-width="2"/>
+<circle cx="65" cy="26" r="6" fill="#37474F"/><circle cx="65" cy="26" r="2.6" fill="{led}"/>
+</svg>"""
+
+
+def hafta14(tur: str):
+    """tur: baslangic | hatali | cozum"""
+    v = Varliklar()
+    evim = svg_kostum(v, "Evim", dekor_evim(), (240, 180))
+    okulum = svg_kostum(v, "Okulum", dekor_okulum(), (240, 180))
+    mum_s = svg_kostum(v, "sonuk", mum(False), (40, 60))
+    mum_y = svg_kostum(v, "yanik", mum(True), (40, 60))
+    dugme_k = svg_kostum(v, "dugme", DUGME, (20, 28))
+    lamba_k = svg_kostum(v, "kapali", lamba(False), (55, 100))
+    lamba_a = svg_kostum(v, "acik", lamba(True), (55, 100))
+    akilli_k = svg_kostum(v, "kapali", akilli_lamba(False), (65, 115))
+    akilli_a = svg_kostum(v, "acik", akilli_lamba(True), (65, 115))
+    teri_k = png_kostum(v, "Teri", KARAKTER / "teri_300.png")
+    tera_k = png_kostum(v, "Tera", KARAKTER / "tera_300.png")
+    cozulmus = tur in ("hatali", "cozum")
+
+    # Karakterler: yesil bayrakla baslangic yerine gider, ok tuslariyla yurur (13. haftada kodlanmisti, hazir).
+    def karakter_bloklari(onek):
+        b = Bloklar(onek)
+        b.zincir([b.bayrak(), b.git(62, -68)], x=40, y=40)
+        b.zincir([b.tus("right arrow"), b.x_degistir(10)], x=40, y=170)
+        b.zincir([b.tus("left arrow"), b.x_degistir(-10)], x=40, y=260)
+        return b.b
+
+    # 1. gorev: mum
+    mb = Bloklar("m")
+    if cozulmus:
+        mb.zincir([mb.tiklaninca(), mb.kilik("yanik"), mb.bekle(5), mb.kilik("sonuk")], x=40, y=40)
+
+    # 2. gorev: dugmeli lamba. Haberi bekleyen sapka blok baslangicta hazir durur, haber adi menude gorunsun diye.
+    db = Bloklar("d")
+    if cozulmus:
+        sal = db.blok("event_broadcast", inputs={"BROADCAST_INPUT": [1, [11, HABER_ADI, HABER_ID]]})
+        db.zincir([db.tiklaninca(), sal], x=40, y=40)
+    lb = Bloklar("l")
+    alinca = lb.blok("event_whenbroadcastreceived", fields={"BROADCAST_OPTION": [HABER_ADI, HABER_ID]})
+    if cozulmus:
+        lb.zincir([alinca, lb.blok("looks_nextcostume")], x=40, y=40)
+    else:
+        lb.zincir([alinca], x=40, y=40)
+
+    # 3. gorev: akilli lamba
+    ab = Bloklar("a")
+    if cozulmus:
+        kural = ab.eger_degilse(ab.degiyor_mu("Teri"), ab.kilik("acik"), ab.kilik("kapali"))
+        if tur == "hatali":
+            ab.zincir([ab.bayrak(), ab.kilik("kapali"), kural], x=40, y=40)  # HATA: surekli tekrarla yok, sensor bir kez bakar
+        else:
+            ab.zincir([ab.bayrak(), ab.kilik("kapali"), ab.surekli(kural)], x=40, y=40)
+
+    stage = sahne([evim, okulum])
+    stage["broadcasts"] = {HABER_ID: HABER_ADI}
+    hedefler = [
+        stage,
+        kukla("Mum", [mum_s, mum_y], mb.b, x=-175, y=-25, katman=1),
+        kukla("Düğme", [dugme_k], db.b, x=-115, y=0, katman=2),
+        kukla("Lamba", [lamba_k, lamba_a], lb.b, x=-30, y=-25, katman=3),
+        kukla("Akıllı Lamba", [akilli_k, akilli_a], ab.b, x=178, y=-17, katman=4),
+        kukla("Teri", [teri_k], karakter_bloklari("t"), x=62, y=-68, katman=6, boyut=70),
+        kukla("Tera", [tera_k], karakter_bloklari("r"), x=62, y=-68, katman=5, boyut=70, gorunur=False),
+    ]
+    yaz(f"hafta14_{tur}.sb3", hedefler, v)
+
+
 if __name__ == "__main__":
     for t in ("baslangic", "hatali", "cozum"):
         hafta13(t)
+        hafta14(t)

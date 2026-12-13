@@ -7,15 +7,22 @@ Scratch Foundation'ın açık kaynak editörü ([scratch-editor](https://github.
 
 | Kim | Adres |
 | --- | --- |
-| Öğrenci | `https://furkanceylan1.github.io/kod-atolyesi/?ders=13` |
-| Öğretmen (hatalı örnek ve çözüm menüde) | `https://furkanceylan1.github.io/kod-atolyesi/?ders=13&ogretmen=1` |
+| Öğrenci | `https://furkanceylan1.github.io/kod-atolyesi/?ders=14&kampus=levent` |
+| Öğretmen (hatalı örnek, çözüm ve Arduino karşılaştırması menüde) | `https://furkanceylan1.github.io/kod-atolyesi/?ders=14&ogretmen=1` |
+
+`ders` hafta numarasıdır (13, 14). `kampus` (levent ya da tepeoren) öğrencinin ilk girişte kampüs seçimini hazır getirir.
 
 ## Neler var
 
 * Okulun renkleriyle üst şerit, görev adımları, kademeli ipuçları ve "Hedeflerim" penceresi
 * Ad ve şube girişi, tarayıcıda otomatik kayıt, sayfa yenilenince kaldığı yerden devam
 * Bilgisayara indirme ve dosyadan açma (bilgisayar bozulursa tablette devam etmek için)
-* Ders sonunda öz değerlendirme ve çıkış kartı
+* Ders sonunda öz değerlendirme ve çıkış kartı (seçmeli sorular, anlamsız yanıtları geri çevirir)
+* Kampüs (Levent, Tepeören) ve şube seçimi, projeler kampüs klasörlerine kaydedilir
+* Sahne kaybolursa (WebGL) proje kaydedilir ve sayfa kendiliğinden kaldığı yerden açılır
+* WebGL hiç açılamazsa öğrenciye ne yapacağını anlatan yardım ekranı
+* Aynı öğrenci ikinci sekmede açarsa eski sekme kaydedip kapanır
+* Görev kartı, kod yanlış kuklaya yazılırken uyarır
 * Türkçe arayüz, iPad ve Android tabletlerde Chrome ile çalışır
 
 ## Klasörler
